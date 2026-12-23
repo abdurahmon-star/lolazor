@@ -186,6 +186,9 @@ h1,.h,.deal h3,.slide h2,.timer span{font-family:Sora,sans-serif;font-weight:600
 "use strict";
 /* BUYURTMA SHU TELEGRAMGA KETADI: @ belgisisiz username yozing */
 const TG_USER="Ansoriy_202";
+/* Bot serveri (Cloudflare Worker) manzili. Bo'sh bo'lsa, xaridor xabarni o'zi yuboradi */
+const ORDER_API="https://lolazor-bot.turboplastplus.workers.dev/";
+let sent=false;
 const CATS=[["all","Barchasi"],["tech","Elektronika"],["moda","Kiyim-poyabzal"],["uy","Uy-ro‘zg‘or"],["gozal","Go‘zallik"],["sport","Sport"],["bola","Bolalar"],["kitob","Kitoblar"]];
 
 /* Rasmlar: o‘zimiz chizgan SVG. K = asosiy rang */
@@ -434,7 +437,7 @@ function checkout(){
 
 function ordersPage(fresh){
   if(!orders.length){app.innerHTML=empty('📦','Hali buyurtma yo‘q','Birinchi demo buyurtmangizni bering.');return}
-  app.innerHTML=(fresh&&message?`<div class="box empty"><h1>Oxirgi qadam</h1><p>Buyurtma <b>${esc(orders[0].no)}</b> tayyor. Uni yuborish uchun tugmani bosing va Telegramda “Yuborish”ni tasdiqlang.</p><pre class="msg">${esc(message)}</pre><a class="btn" target="_blank" rel="noopener" href="${esc(tgLink(message))}">Telegramda yuborish</a> <button class="btn alt" data-copy>Matnni nusxalash</button></div>`:'')+
+  app.innerHTML=(fresh&&sent?`<div class="box empty"><h1>Buyurtma yuborildi</h1><p>Raqami: <b>${esc(orders[0].no)}</b></p><a class="btn" href="#/" data-home>Xaridni davom ettirish</a></div>`:fresh&&message?`<div class="box empty"><h1>Oxirgi qadam</h1><p>Buyurtma <b>${esc(orders[0].no)}</b> tayyor. Uni yuborish uchun tugmani bosing va Telegramda “Yuborish”ni tasdiqlang.</p><pre class="msg">${esc(message)}</pre><a class="btn" target="_blank" rel="noopener" href="${esc(tgLink(message))}">Telegramda yuborish</a> <button class="btn alt" data-copy>Matnni nusxalash</button></div>`:'')+
   `<div class="head"><h1>Buyurtmalarim</h1></div><div style="display:grid;gap:12px">${orders.map(o=>`<div class="box"><div class="sum"><b>№ ${esc(o.no)}</b><span class="month">Demo buyurtma</span></div><p style="color:var(--mut)">${esc(o.date)} · ${esc(o.pay)}</p>${arr(o.items).filter(i=>P[i.id]).map(i=>`<div class="sum"><span>${P[i.id].name} × ${+i.n}</span></div>`).join('')}<div class="sum total"><span>Jami</span><span>${fmt(o.total)}</span></div></div>`).join('')}</div>`;
 }
 
@@ -505,7 +508,9 @@ document.addEventListener('submit',e=>{
     const no='LZ-'+Date.now().toString().slice(-6),pick=f.get('pick');
     message=['YANGI BUYURTMA '+no,'',...cart.map(i=>`• ${P[i.id].name} (${CNAME[i.col]}) × ${i.n} = ${fmt(P[i.id].price*i.n)}`),'','Jami: '+fmt(t.total),'To‘lov: '+f.get('pay'),'Yetkazish: '+(pick==='courier'?'Kuryer':pick==='point2'?'Punkt, Yunusobod':'Punkt, Chilonzor'),'Ism: '+f.get('ism'),'Telefon: '+f.get('tel'),'Manzil: '+f.get('manzil')].join('\n');
     orders.unshift({no,date:new Date().toLocaleDateString('ru-RU'),pay:f.get('pay'),total:t.total,items:cart});
-    save('orders',orders);cart=[];save('cart',cart);promo=false;fresh=true;location.hash='#/buyurtmalar';
+    save('orders',orders);cart=[];save('cart',cart);promo=false;fresh=true;sent=false;
+    const done=()=>{if(location.hash==='#/buyurtmalar')route();else location.hash='#/buyurtmalar'};
+    if(!ORDER_API)done();else{toast('Yuborilmoqda...');fetch(ORDER_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:message})}).then(r=>{sent=r.ok}).catch(()=>{}).finally(done)}
   }
 });
 function search(){
